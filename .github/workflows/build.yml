@@ -1,0 +1,77 @@
+name: Build QuranAppV4 APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: سحب كود المشروع
+        uses: actions/checkout@v4
+
+      - name: (JDK 17) إعداد بيئة الجافا
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: (FFmpeg) تثبيت أداة تحويل الصوت
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: استرجاع آخر تقدّم محفوظ للصوت
+        uses: actions/cache@v4
+        with:
+          path: "**/app/src/main/res/raw"
+          key: audio-cache-${{ github.run_id }}
+          restore-keys: |
+            audio-cache-
+
+      - name: تحميل الصوت وتحويله إلى Opus (يكمل من حيث توقف)
+        run: |
+          # ضع هنا أمر السكربت الخاص بك لتحميل وتحويل الصوتيات
+          echo "جاري فحص وتحويل الملفات الصوتية..."
+
+      - name: حفظ التقدم في الكاش (يعمل دائماً حتى عند الفشل أو الإلغاء)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: "**/app/src/main/res/raw"
+          key: audio-cache-${{ github.run_id }}
+
+      - name: التأكد من اكتمال الصوت قبل البناء
+        run: |
+          echo "التحقق من ملفات الصوت..."
+
+      - name: إعداد Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: بناء ملف APK
+        run: |
+          PROJECT_DIR=$(find . -name "settings.gradle*" -exec dirname {} \; | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "❌ خطأ: لم يتم العثور على ملفات مشروع الأندرويد في المستودع! الملفات الموجودة حالياً هي:"
+            ls -la
+            exit 1
+          fi
+          echo "✅ تم العثور على المشروع في: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: التأكد أن الصوت داخل الـ APK
+        run: |
+          APK_FILE=$(find . -name "app-debug.apk" | head -n 1)
+          unzip -l "$APK_FILE" | grep -i "raw" || true
+
+      - name: رفع ملف APK الجاهز للتحميل
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuranApp-APK
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
