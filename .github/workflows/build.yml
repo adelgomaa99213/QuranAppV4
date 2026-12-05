@@ -13,6 +13,13 @@ jobs:
       - name: سحب كود المشروع
         uses: actions/checkout@v4
 
+      - name: فك ضغط ملفات المشروع
+        run: |
+          if ls *.zip 1> /dev/null 2>&1; then
+            echo "📦 جاري فك ضغط ملف المشروع..."
+            unzip -q -o *.zip
+          fi
+
       - name: (JDK 17) إعداد بيئة الجافا
         uses: actions/setup-java@v4
         with:
